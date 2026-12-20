@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import {
+    ICON_RETRY_MS,
+    MAX_ICON_LENGTH,
     advanceCursor,
+    chunk,
     cursorStorageKey,
     filterExcluded,
     hasMore,
+    iconCandidates,
+    iconKey,
+    iconsToUpload,
     initialCursor,
     isExcludedApp,
     isExcludedUrl,
+    isUploadableIcon,
+    mergeIconCandidates,
     parseCursor,
 } from '../activitySyncCore'
 
@@ -102,5 +110,45 @@ describe('hasMore', () => {
             )
         ).toBe(true)
         expect(hasMore([{ count: 499, maxEnd: 'x' }], 500)).toBe(false)
+    })
+})
+
+describe('icons', () => {
+    it('collects apps (case-insensitive) and domains of activity', () => {
+        expect(
+            iconCandidates([
+                { app_name: 'Code', url: null },
+                { app_name: 'code', url: null },
+                { app_name: 'Google Chrome', url: 'https://www.GitHub.com/x' },
+                { app_name: 'Google Chrome', url: 'not a url' },
+            ])
+        ).toEqual({ apps: ['Code', 'Google Chrome'], domains: ['github.com'] })
+        expect(
+            mergeIconCandidates(
+                { apps: ['Code'], domains: ['a.com'] },
+                { apps: ['CODE', 'Slack'], domains: ['a.com', 'b.com'] }
+            )
+        ).toEqual({ apps: ['Code', 'Slack'], domains: ['a.com', 'b.com'] })
+    })
+
+    it('skips icons the server has and recent misses', () => {
+        const now = 10 * ICON_RETRY_MS
+        const known = new Set([iconKey('app', 'Code')])
+        const missedAt = {
+            [iconKey('app', 'Slack')]: now - 1000,
+            [iconKey('app', 'Figma')]: now - ICON_RETRY_MS,
+        }
+        expect(
+            iconsToUpload(['code', 'Slack', 'Figma', 'Zoom'], 'app', known, missedAt, now)
+        ).toEqual(['Figma', 'Zoom'])
+    })
+
+    it('only uploads image data URLs within the size limit', () => {
+        expect(isUploadableIcon('data:image/png;base64,iVBORw0KGgo=')).toBe(true)
+        expect(isUploadableIcon('data:text/html;base64,PGh0bWw+')).toBe(false)
+        expect(isUploadableIcon('https://example.com/icon.png')).toBe(false)
+        expect(isUploadableIcon(null)).toBe(false)
+        expect(isUploadableIcon('data:image/png;base64,' + 'A'.repeat(MAX_ICON_LENGTH))).toBe(false)
+        expect(chunk([1, 2, 3], 2)).toEqual([[1, 2], [3]])
     })
 })

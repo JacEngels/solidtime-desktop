@@ -2,15 +2,25 @@ import { ref, watch } from 'vue'
 import { useStorage } from '@vueuse/core'
 import { accessToken, endpoint, isLoggedIn, refreshAccessToken, refreshToken } from './oauth'
 import {
+    ICON_RETRY_MS,
+    ICON_UPLOAD_CHUNK,
     SYNC_BATCH_LIMIT,
     SYNC_MAX_BATCHES,
     advanceCursor,
+    chunk,
     cursorStorageKey,
     filterExcluded,
     hasMore,
+    iconCandidates,
+    iconKey,
+    iconsToUpload,
     initialCursor,
+    isUploadableIcon,
+    mergeIconCandidates,
     parseCursor,
     type ActivitySyncSettings,
+    type IconCandidates,
+    type IconKind,
     type SyncCursor,
 } from './activitySyncCore'
 
@@ -103,6 +113,73 @@ function saveCursor(key: string, cursor: SyncCursor) {
     }
 }
 
+// The getIcons IPC handler accepts at most this many names per call
+const ICON_LOOKUP_CHUNK = 100
+
+function loadIconMisses(key: string, nowMs: number): Record<string, number> {
+    try {
+        const stored = JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, number>
+        // Forget old misses so the stored map does not grow forever
+        return Object.fromEntries(
+            Object.entries(stored).filter(
+                ([, at]) => typeof at === 'number' && nowMs - at < ICON_RETRY_MS
+            )
+        )
+    } catch {
+        return {}
+    }
+}
+
+/**
+ * Uploads the icons of apps and the favicons of websites the server does not have
+ * yet, so the web app can show them. Best effort: failures never fail the sync.
+ */
+async function syncIcons(candidates: IconCandidates, userId: string): Promise<void> {
+    if (candidates.apps.length === 0 && candidates.domains.length === 0) return
+
+    const response = await authedFetch('/v1/users/me/activity-icons')
+    if (!response.ok) return // older server without icon support, or a temporary error
+    const body = (await response.json()) as { data?: { kind: string; name: string }[] }
+    const known = new Set(
+        (body.data ?? []).map((icon) =>
+            iconKey(icon.kind === 'domain' ? 'domain' : 'app', icon.name)
+        )
+    )
+
+    const now = Date.now()
+    const missesKey = `activity_sync_icon_misses:${endpoint.value}:${userId}`
+    const misses = loadIconMisses(missesKey, now)
+    const icons: { kind: IconKind; name: string; icon: string }[] = []
+
+    const lookups: [IconKind, string[]][] = [
+        ['app', iconsToUpload(candidates.apps, 'app', known, misses, now)],
+        ['domain', iconsToUpload(candidates.domains, 'domain', known, misses, now)],
+    ]
+    for (const [kind, names] of lookups) {
+        for (const batch of chunk(names, ICON_LOOKUP_CHUNK)) {
+            const found = await window.electronAPI.getIcons(batch)
+            for (const name of batch) {
+                const icon = found[name]
+                if (isUploadableIcon(icon)) icons.push({ kind, name, icon })
+                else misses[iconKey(kind, name)] = now
+            }
+        }
+    }
+
+    for (const batch of chunk(icons, ICON_UPLOAD_CHUNK)) {
+        const upload = await authedFetch('/v1/users/me/activity-icons', {
+            method: 'PUT',
+            body: JSON.stringify({ icons: batch }),
+        })
+        if (!upload.ok) break
+    }
+    try {
+        localStorage.setItem(missesKey, JSON.stringify(misses))
+    } catch {
+        // only means looking for those icons again
+    }
+}
+
 async function runSync(): Promise<number> {
     const userId = await fetchUserId()
     const settings = await fetchSettings()
@@ -113,6 +190,7 @@ async function runSync(): Promise<number> {
     const key = cursorStorageKey(endpoint.value, userId)
     let cursor = loadCursor(key, settings)
     let uploaded = 0
+    let candidates: IconCandidates = { apps: [], domains: [] }
 
     for (let batch = 0; batch < SYNC_MAX_BATCHES; batch++) {
         const result = await window.electronAPI.getActivitySyncBatch({
@@ -142,6 +220,7 @@ async function runSync(): Promise<number> {
                 throw new Error(body?.message ?? `Upload failed (${response.status})`)
             }
             uploaded += activities.length + idlePeriods.length
+            candidates = mergeIconCandidates(candidates, iconCandidates(activities))
         }
 
         // Cursors follow the raw pages, so excluded/unknown rows cannot stall them
@@ -154,6 +233,12 @@ async function runSync(): Promise<number> {
         if (!hasMore([activitiesPage, idlePage], SYNC_BATCH_LIMIT)) {
             break
         }
+    }
+
+    try {
+        await syncIcons(candidates, userId)
+    } catch (error) {
+        console.error('Failed to upload activity icons:', error)
     }
     return uploaded
 }
