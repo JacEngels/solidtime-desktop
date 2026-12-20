@@ -126,6 +126,46 @@ export interface RuleSuggestionsRequest {
     timeEntries: { start: string; end: string | null }[]
 }
 
+export interface ActivitySyncDevice {
+    key: string
+    name: string
+    platform: string
+}
+
+export interface ActivitySyncActivity {
+    external_id: string
+    start: string
+    end: string
+    app_name: string
+    window_title: string
+    url: string | null
+}
+
+export interface ActivitySyncIdlePeriod {
+    external_id: string
+    start: string
+    end: string
+}
+
+export interface ActivitySyncPage {
+    count: number
+    maxEnd: string | null
+}
+
+export interface ActivitySyncBatchRequest {
+    activitiesSince: string
+    idleSince: string
+    limit?: number
+}
+
+export interface ActivitySyncBatch {
+    device: ActivitySyncDevice
+    activities: ActivitySyncActivity[]
+    idlePeriods: ActivitySyncIdlePeriod[]
+    activitiesPage: ActivitySyncPage
+    idlePage: ActivitySyncPage
+}
+
 export type IpcResult<T> = { success: true; data: T } | { success: false; error: string }
 
 export interface IElectronAPI {
@@ -217,6 +257,7 @@ export interface IElectronAPI {
         start: string
         end: string
     }) => Promise<IpcResult<null>>
+    getActivitySyncBatch: (request: ActivitySyncBatchRequest) => Promise<IpcResult<ActivitySyncBatch>>
     getXWinExtensionStatus: () => Promise<XWinExtensionStatus>
     installXWinExtension: () => Promise<XWinExtensionActionResult>
     enableXWinExtension: () => Promise<XWinExtensionActionResult>

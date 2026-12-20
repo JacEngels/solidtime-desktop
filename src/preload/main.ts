@@ -98,6 +98,7 @@ if (process.contextIsolated || true) {
             getRuleSuggestions: (request) => ipcRenderer.invoke('getRuleSuggestions', request),
             dismissRuleSuggestion: (suggestion) =>
                 ipcRenderer.invoke('dismissRuleSuggestion', suggestion),
+            getActivitySyncBatch: (request) => ipcRenderer.invoke('getActivitySyncBatch', request),
             getXWinExtensionStatus: () => ipcRenderer.invoke('getXWinExtensionStatus'),
             installXWinExtension: () => ipcRenderer.invoke('installXWinExtension'),
             enableXWinExtension: () => ipcRenderer.invoke('enableXWinExtension'),

@@ -22,6 +22,7 @@ import { registerWindowActivitiesHandlers } from './windowActivities'
 import { registerAppIconHandlers } from './appIcons'
 import { registerXWinExtensionHandlers } from './xWinExtension'
 import { registerActivityRuleHandlers } from './rules'
+import { registerActivitySyncHandlers } from './activitySync'
 import { getActivityTrackingSupport } from './activityTrackingSupport'
 import * as Sentry from '@sentry/electron/main'
 import path from 'node:path'
@@ -176,6 +177,7 @@ app.whenReady().then(async () => {
     registerAppIconHandlers()
     registerXWinExtensionHandlers()
     registerActivityRuleHandlers()
+    registerActivitySyncHandlers()
 
     // Activity tracking platform support check
     ipcMain.handle('getActivityTrackingSupport', () => getActivityTrackingSupport())
