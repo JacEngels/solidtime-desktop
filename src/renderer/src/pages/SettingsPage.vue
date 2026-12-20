@@ -63,6 +63,7 @@ import {
 import SettingsGroup from '../components/SettingsGroup.vue'
 import SettingsRow from '../components/SettingsRow.vue'
 import ActivityRulesSection from '../components/ActivityRulesSection.vue'
+import ActivitySyncSection from '../components/ActivitySyncSection.vue'
 import GnomeExtensionSetup from '../components/GnomeExtensionSetup.vue'
 import type { XWinExtensionStatus } from '../../../preload/interface'
 
@@ -578,6 +579,8 @@ watch(activityTrackingEnabled, (enabled) => {
             </SettingsGroup>
 
             <ActivityRulesSection />
+
+            <ActivitySyncSection />
 
             <SettingsGroup title="Privacy" :icon="ShieldCheckIcon">
                 <SettingsRow as="label" title="Enable Error Reporting">

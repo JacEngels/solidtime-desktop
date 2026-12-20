@@ -49,6 +49,7 @@ mac:
         - NSDocumentsFolderUsageDescription: Application requests access to the user's Documents folder.
         - NSDownloadsFolderUsageDescription: Application requests access to the user's Downloads folder.
         - NSScreenCaptureUsageDescription: Application requests access to screen recording to track window activity for time tracking purposes.
+        - NSAppleEventsUsageDescription: Application asks browsers for the address of the active tab to track which websites are used for time tracking purposes.
     notarize: true
 dmg:
     artifactName: ${name}-${arch}.${ext}

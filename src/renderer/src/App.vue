@@ -29,6 +29,7 @@ import { useRouter } from 'vue-router'
 import { listenForBackendEvent } from './utils/events.ts'
 import { getMe } from './utils/me'
 import { initializeSettings } from './utils/settings.ts'
+import { initializeActivitySync } from './utils/activitySync.ts'
 import { useLiveTimer } from './utils/liveTimer'
 import { dayjs } from './utils/dayjs'
 import { useStorage } from '@vueuse/core'
@@ -122,6 +123,7 @@ onMounted(async () => {
 
     // Initialize settings from database
     await initializeSettings()
+    initializeActivitySync()
 
     initializeAppUpdateState()
 
