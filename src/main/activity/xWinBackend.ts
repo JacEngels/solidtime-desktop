@@ -1,4 +1,5 @@
 import { logger } from '../logger'
+import { withBrowserUrl } from './browserUrl'
 import type { ActivityBackend, WindowChangeHandler, WindowInfo } from './backend'
 import { isPipLike, isPipSuspect } from './pipDetection'
 
@@ -116,7 +117,9 @@ export class XWinBackend implements ActivityBackend {
         this.eventChain = this.eventChain
             .then(async () => {
                 if (this.stopped) return
-                const resolved = await this.resolveOverlayWindow(snapshot)
+                const resolved = await this.resolveOverlayWindow(
+                    await withBrowserUrl(snapshot, this.platform)
+                )
                 if (this.stopped) return
                 this.last = resolved
                 onChange(resolved)
@@ -188,7 +191,9 @@ export class XWinBackend implements ActivityBackend {
         const settled = await xWinModule.activeWindowAsync()
         if (this.stopped || !settled) return
 
-        const resolved = await this.resolveOverlayWindow(snapshotWindow(settled, { withUrl: true }))
+        const resolved = await this.resolveOverlayWindow(
+            await withBrowserUrl(snapshotWindow(settled, { withUrl: true }), this.platform)
+        )
         if (this.stopped) return
 
         if (resolved.title !== this.last?.title || resolved.url !== this.last?.url) {
