@@ -257,7 +257,9 @@ export interface IElectronAPI {
         start: string
         end: string
     }) => Promise<IpcResult<null>>
-    getActivitySyncBatch: (request: ActivitySyncBatchRequest) => Promise<IpcResult<ActivitySyncBatch>>
+    getActivitySyncBatch: (
+        request: ActivitySyncBatchRequest
+    ) => Promise<IpcResult<ActivitySyncBatch>>
     getXWinExtensionStatus: () => Promise<XWinExtensionStatus>
     installXWinExtension: () => Promise<XWinExtensionActionResult>
     enableXWinExtension: () => Promise<XWinExtensionActionResult>

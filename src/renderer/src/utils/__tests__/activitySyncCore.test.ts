@@ -26,7 +26,10 @@ describe('cursor storage', () => {
     })
 
     it('parses valid cursors and rejects garbage', () => {
-        const valid = { activities: '2026-12-01T00:00:00.000Z', idlePeriods: '2026-12-02T00:00:00.000Z' }
+        const valid = {
+            activities: '2026-12-01T00:00:00.000Z',
+            idlePeriods: '2026-12-02T00:00:00.000Z',
+        }
         expect(parseCursor(JSON.stringify(valid))).toEqual(valid)
         expect(parseCursor(null)).toBeNull()
         expect(parseCursor('{')).toBeNull()
@@ -89,7 +92,15 @@ describe('advanceCursor', () => {
 
 describe('hasMore', () => {
     it('is true while any page is full', () => {
-        expect(hasMore([{ count: 500, maxEnd: 'x' }, { count: 1, maxEnd: 'y' }], 500)).toBe(true)
+        expect(
+            hasMore(
+                [
+                    { count: 500, maxEnd: 'x' },
+                    { count: 1, maxEnd: 'y' },
+                ],
+                500
+            )
+        ).toBe(true)
         expect(hasMore([{ count: 499, maxEnd: 'x' }], 500)).toBe(false)
     })
 })

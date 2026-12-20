@@ -68,7 +68,10 @@ function hostOf(url: string): string | null {
 }
 
 function normalizeDomain(domain: string): string {
-    return domain.trim().toLowerCase().replace(/^www\./, '')
+    return domain
+        .trim()
+        .toLowerCase()
+        .replace(/^www\./, '')
 }
 
 /** True when the host equals an excluded domain or is a subdomain of it. */
