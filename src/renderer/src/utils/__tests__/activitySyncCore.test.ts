@@ -3,14 +3,15 @@ import {
     ICON_RETRY_MS,
     MAX_ICON_LENGTH,
     advanceCursor,
+    applyExclusions,
     chunk,
     cursorStorageKey,
-    filterExcluded,
     hasMore,
     iconCandidates,
     iconKey,
     iconsToUpload,
     initialCursor,
+    isBrowserApp,
     isExcludedApp,
     isExcludedUrl,
     isUploadableIcon,
@@ -64,13 +65,54 @@ describe('exclusions', () => {
 
     it('filters activities on both app and domain', () => {
         const rows = [
-            { app_name: 'Slack', url: null },
-            { app_name: 'Firefox', url: 'https://bank.com/a' },
-            { app_name: 'Firefox', url: 'https://ok.com/a' },
+            { app_name: 'Slack', window_title: 'a', url: null },
+            { app_name: 'Firefox', window_title: 'b', url: 'https://bank.com/a' },
+            { app_name: 'Firefox', window_title: 'c', url: 'https://ok.com/a' },
         ]
         expect(
-            filterExcluded(rows, { excluded_apps: ['slack'], excluded_domains: ['bank.com'] })
+            applyExclusions(rows, { excluded_apps: ['slack'], excluded_domains: ['bank.com'] })
         ).toEqual([rows[2]])
+    })
+
+    it('hides the title of browsers without a readable url while domains are excluded', () => {
+        const rows = [
+            { app_name: 'Dia', window_title: 'My bank account', url: null },
+            { app_name: 'Firefox', window_title: 'My bank account', url: 'not a url' },
+            { app_name: 'Code', window_title: 'main.ts', url: null },
+            { app_name: 'Google Chrome', window_title: 'New Tab', url: 'chrome://newtab/' },
+        ]
+        expect(
+            applyExclusions(rows, { excluded_apps: [], excluded_domains: ['bank.com'] })
+        ).toEqual([
+            { app_name: 'Dia', window_title: 'Dia', url: null },
+            { app_name: 'Firefox', window_title: 'Firefox', url: null },
+            rows[2],
+            rows[3],
+        ])
+        expect(applyExclusions(rows, { excluded_apps: [], excluded_domains: [' '] })).toEqual(rows)
+    })
+
+    it('recognizes browsers by name', () => {
+        for (const name of [
+            'Google Chrome',
+            'google-chrome',
+            'Google Chrome Canary',
+            'Safari',
+            'org.mozilla.firefox',
+            'firefox.exe',
+            'Firefox Developer Edition',
+            'Brave Browser',
+            'Microsoft Edge',
+            'Microsoft Edge Beta',
+            'Opera GX',
+            'Arc',
+            'Dia',
+        ]) {
+            expect(isBrowserApp(name), name).toBe(true)
+        }
+        for (const name of ['Code', 'Slack', 'Arc Studio', 'Epic Games Launcher', 'Media', '']) {
+            expect(isBrowserApp(name), name).toBe(false)
+        }
     })
 })
 

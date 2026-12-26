@@ -90,16 +90,53 @@ export function isExcludedApp(appName: string, excludedApps: string[]): boolean 
     return excludedApps.some((app) => app.trim().toLowerCase() === name)
 }
 
-/** Drops excluded activity before upload so it never leaves the machine. */
-export function filterExcluded<T extends { app_name: string; url: string | null }>(
+/** Brand words that identify a browser anywhere in an app name or app id. */
+const BROWSER_WORDS =
+    /\b(browser|chrome|chromium|firefox|safari|brave|vivaldi|librewolf|waterfox|floorp|msedge|duckduckgo|maxthon|falkon|qutebrowser|epiphany)\b/
+/** Browsers whose name is also a common word: only matched as the full name. */
+const BROWSER_NAMES =
+    /^(arc|dia|zen|orion|comet|chatgpt atlas|edge|microsoft edge|opera|opera (gx|air|next|developer)|operagx|sidekick|wavebox|blisk|iron|epic|mighty|sigmaos|helium|min|web)( (beta|dev|canary|nightly|stable))?$/
+
+/** True when the app is a web browser, judged by its name. */
+export function isBrowserApp(appName: string): boolean {
+    const name = appName
+        .trim()
+        .toLowerCase()
+        .replace(/\.exe$/, '')
+        .replace(/[-_.\s]+/g, ' ')
+    return BROWSER_WORDS.test(name) || BROWSER_NAMES.test(name)
+}
+
+/**
+ * Prepares activity for upload, so excluded activity never leaves the machine.
+ *
+ * Drops excluded apps and domains. A browser window without a readable URL
+ * (Firefox on macOS, Linux, or a denied Automation permission) could be on an
+ * excluded domain, so while domains are excluded its title is replaced by the
+ * app name: the time still counts, but what was open is not revealed. The title
+ * is not left empty because the server may reject the batch for that.
+ */
+export function applyExclusions<
+    T extends { app_name: string; window_title: string; url: string | null },
+>(
     activities: T[],
     settings: Pick<ActivitySyncSettings, 'excluded_apps' | 'excluded_domains'>
 ): T[] {
-    return activities.filter(
-        (activity) =>
-            !isExcludedApp(activity.app_name, settings.excluded_apps) &&
-            !isExcludedUrl(activity.url, settings.excluded_domains)
+    const hasExcludedDomains = settings.excluded_domains.some(
+        (domain) => normalizeDomain(domain) !== ''
     )
+    return activities
+        .filter(
+            (activity) =>
+                !isExcludedApp(activity.app_name, settings.excluded_apps) &&
+                !isExcludedUrl(activity.url, settings.excluded_domains)
+        )
+        .map((activity) => {
+            const urlIsReadable = activity.url !== null && URL.canParse(activity.url)
+            return hasExcludedDomains && !urlIsReadable && isBrowserApp(activity.app_name)
+                ? { ...activity, window_title: activity.app_name, url: null }
+                : activity
+        })
 }
 
 /**

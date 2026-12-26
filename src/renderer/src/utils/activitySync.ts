@@ -9,7 +9,7 @@ import {
     advanceCursor,
     chunk,
     cursorStorageKey,
-    filterExcluded,
+    applyExclusions,
     hasMore,
     iconCandidates,
     iconKey,
@@ -202,7 +202,7 @@ async function runSync(): Promise<number> {
             throw new Error(result.error)
         }
         const { device, idlePeriods, activitiesPage, idlePage } = result.data
-        const activities = filterExcluded(result.data.activities, settings)
+        const activities = applyExclusions(result.data.activities, settings)
 
         if (activities.length > 0 || idlePeriods.length > 0) {
             const response = await authedFetch('/v1/users/me/activities/batch', {

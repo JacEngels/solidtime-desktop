@@ -48,7 +48,8 @@ function openActivityPage() {
             <template #description>
                 Uploads your recorded app and window activity to your solidtime server, so it is
                 merged across your devices. Only you can see it there. Exclusions are configured in
-                your web profile and applied before anything leaves this computer.
+                your web profile and applied before anything leaves this computer. If you exclude
+                websites, window titles of browsers whose address cannot be read are left out.
             </template>
             <Switch v-model="activitySyncEnabled" name="activitySync" />
         </SettingsRow>
