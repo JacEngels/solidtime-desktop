@@ -12,6 +12,7 @@ import {
     type ActivityBackend,
     type WindowInfo,
 } from './activity/backend'
+import { hidePrivateTitle, isPrivateBrowsing } from './activity/privateBrowsing'
 import { captureAppIcon } from './appIcons'
 
 let activityTrackingEnabled = false
@@ -243,7 +244,10 @@ async function closeCurrentActivity(): Promise<void> {
  * backends keep emitting events briefly during shutdown without recording
  * phantom activity.
  */
-async function handleWindowChange(windowInfo: WindowInfo): Promise<void> {
+async function handleWindowChange(activeWindow: WindowInfo): Promise<void> {
+    // Not every backend recognizes private browser windows itself
+    const windowInfo = hidePrivateTitle(activeWindow)
+
     // Windows without an owning app (e.g. the macOS lock screen) close the current
     // activity and are never tracked themselves.
     if (isUnidentifiedWindow(windowInfo)) {
@@ -264,7 +268,7 @@ async function handleWindowChange(windowInfo: WindowInfo): Promise<void> {
     }
 
     // Grab the icon while the app is running so history views can show it later
-    if (activityTrackingEnabled) {
+    if (activityTrackingEnabled && !isPrivateBrowsing(windowInfo)) {
         void captureAppIcon(windowInfo.info.name || windowInfo.info.execName)
     }
 

@@ -1,6 +1,7 @@
 import { logger } from '../logger'
 import { withBrowserUrl } from './browserUrl'
 import type { ActivityBackend, WindowChangeHandler, WindowInfo } from './backend'
+import { hidePrivateTitle, hidePrivateWindow } from './privateBrowsing'
 import { isPipLike, isPipSuspect } from './pipDetection'
 
 // Lazy-loaded x-win module.
@@ -117,9 +118,7 @@ export class XWinBackend implements ActivityBackend {
         this.eventChain = this.eventChain
             .then(async () => {
                 if (this.stopped) return
-                const resolved = await this.resolveOverlayWindow(
-                    await withBrowserUrl(snapshot, this.platform)
-                )
+                const resolved = await this.resolveWindow(snapshot)
                 if (this.stopped) return
                 this.last = resolved
                 onChange(resolved)
@@ -127,6 +126,20 @@ export class XWinBackend implements ActivityBackend {
             .catch((error) => {
                 logger.error('Failed to handle window snapshot:', error)
             })
+    }
+
+    /**
+     * Completes a snapshot. Private windows (and Safari windows that can not
+     * be checked) are replaced first, so their title and URL are not looked up
+     * further, logged or passed on. The window an overlay
+     * resolves to can be private as well, by its own title.
+     */
+    private async resolveWindow(snapshot: WindowInfo): Promise<WindowInfo> {
+        const visible = await hidePrivateWindow(snapshot, this.platform)
+        if (visible !== snapshot) return visible
+        return hidePrivateTitle(
+            await this.resolveOverlayWindow(await withBrowserUrl(visible, this.platform))
+        )
     }
 
     /**
@@ -171,9 +184,7 @@ export class XWinBackend implements ActivityBackend {
             }
 
             if (pick) {
-                logger.debug(
-                    `Re-attributed ${snapshot.title ? `"${snapshot.title}"` : 'untitled window'} of ${snapshot.info.name} to "${pick.title}"`
-                )
+                logger.debug(`Re-attributed an overlay window of ${snapshot.info.name}`)
                 // pick.url would run the same per-process AppleScript as
                 // snapshot.url, so reuse that.
                 return { ...snapshotWindow(pick, { withUrl: false }), url: snapshot.url }
@@ -191,9 +202,7 @@ export class XWinBackend implements ActivityBackend {
         const settled = await xWinModule.activeWindowAsync()
         if (this.stopped || !settled) return
 
-        const resolved = await this.resolveOverlayWindow(
-            await withBrowserUrl(snapshotWindow(settled, { withUrl: true }), this.platform)
-        )
+        const resolved = await this.resolveWindow(snapshotWindow(settled, { withUrl: true }))
         if (this.stopped) return
 
         if (resolved.title !== this.last?.title || resolved.url !== this.last?.url) {

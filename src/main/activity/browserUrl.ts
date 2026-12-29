@@ -14,7 +14,7 @@ const OSASCRIPT_TIMEOUT_MS = 1500
 
 export type ScriptRunner = (script: string) => Promise<string>
 
-const runOsascript: ScriptRunner = (script) =>
+export const runOsascript: ScriptRunner = (script) =>
     new Promise((resolve, reject) => {
         execFile('osascript', ['-e', script], { timeout: OSASCRIPT_TIMEOUT_MS }, (error, stdout) =>
             error ? reject(error) : resolve(String(stdout))

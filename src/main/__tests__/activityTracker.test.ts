@@ -232,3 +232,36 @@ describe('handleWindowChange icon capture', () => {
         expect(mocks.captureAppIcon).toHaveBeenCalledWith('App')
     })
 })
+
+describe('private browsing', () => {
+    it('saves one activity without app, title or url across private windows', async () => {
+        vi.setSystemTime(new Date('2026-12-29T10:00:00Z'))
+        await initializeActivityTracker()
+        const onChange: WindowChangeHandler = mocks.backendStart.mock.calls[0][0]
+        const firefox = (id: number, title: string): WindowInfo => ({
+            ...makeWindow(id, title),
+            info: { execName: 'firefox', name: 'Firefox', path: '/', processId: 7 },
+            url: 'https://secret.test/',
+        })
+
+        onChange(firefox(1, 'Secret — Private Browsing'))
+        await flush()
+        vi.setSystemTime(new Date('2026-12-29T10:00:30Z'))
+        onChange(firefox(2, 'Other secret — Private Browsing'))
+        await flush()
+        vi.setSystemTime(new Date('2026-12-29T10:01:00Z'))
+        onChange(makeWindow(3, 'Doc'))
+        await flush()
+
+        expect(mocks.insertValues).toHaveBeenCalledTimes(1)
+        expect(mocks.insertValues.mock.calls[0][0]).toMatchObject({
+            appName: 'Private browsing',
+            windowTitle: 'Private browsing',
+            url: null,
+            processId: null,
+            durationSeconds: 60,
+        })
+        expect(mocks.captureAppIcon).toHaveBeenCalledTimes(1)
+        expect(mocks.captureAppIcon).toHaveBeenCalledWith('App')
+    })
+})
