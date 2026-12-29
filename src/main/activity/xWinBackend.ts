@@ -1,6 +1,7 @@
 import { logger } from '../logger'
 import { withBrowserUrl } from './browserUrl'
 import type { ActivityBackend, WindowChangeHandler, WindowInfo } from './backend'
+import { isLittlebird, withLittlebirdChat } from './littlebirdChat'
 import { hidePrivateTitle, hidePrivateWindow } from './privateBrowsing'
 import { isPipLike, isPipSuspect } from './pipDetection'
 
@@ -65,7 +66,10 @@ export class XWinBackend implements ActivityBackend {
     // Serializes snapshot handling so resolutions emit in event order.
     private eventChain: Promise<void> = Promise.resolve()
 
+    private chatTimer: ReturnType<typeof setTimeout> | null = null
+
     private readonly DEBOUNCE_DELAY_MS = 1000
+    private readonly CHAT_POLL_MS = 5000
 
     constructor(private readonly platform: NodeJS.Platform = process.platform) {}
 
@@ -109,6 +113,7 @@ export class XWinBackend implements ActivityBackend {
                         .catch((err) => {
                             logger.error('Failed to re-query active window:', err)
                         })
+                        .then(() => this.watchLittlebirdChat(onChange))
                 }, this.DEBOUNCE_DELAY_MS)
             }
         )
@@ -122,10 +127,31 @@ export class XWinBackend implements ActivityBackend {
                 if (this.stopped) return
                 this.last = resolved
                 onChange(resolved)
+                this.watchLittlebirdChat(onChange)
             })
             .catch((error) => {
                 logger.error('Failed to handle window snapshot:', error)
             })
+    }
+
+    /**
+     * Switching chats in Littlebird does not change its window title, so x-win sends
+     * no event for it. Looks again every few seconds while Littlebird is in front.
+     */
+    private watchLittlebirdChat(onChange: WindowChangeHandler): void {
+        if (this.chatTimer) clearTimeout(this.chatTimer)
+        this.chatTimer = null
+        if (this.stopped || this.platform !== 'darwin') return
+        if (!this.last || !isLittlebird(this.last)) return
+
+        this.chatTimer = setTimeout(() => {
+            this.eventChain = this.eventChain
+                .then(() => this.requerySettledWindow(onChange))
+                .catch((error) => {
+                    logger.error('Failed to re-query the Littlebird window:', error)
+                })
+                .then(() => this.watchLittlebirdChat(onChange))
+        }, this.CHAT_POLL_MS)
     }
 
     /**
@@ -137,9 +163,10 @@ export class XWinBackend implements ActivityBackend {
     private async resolveWindow(snapshot: WindowInfo): Promise<WindowInfo> {
         const visible = await hidePrivateWindow(snapshot, this.platform)
         if (visible !== snapshot) return visible
-        return hidePrivateTitle(
-            await this.resolveOverlayWindow(await withBrowserUrl(visible, this.platform))
+        const resolved = await this.resolveOverlayWindow(
+            await withBrowserUrl(visible, this.platform)
         )
+        return hidePrivateTitle(await withLittlebirdChat(resolved, this.platform))
     }
 
     /**
@@ -226,6 +253,11 @@ export class XWinBackend implements ActivityBackend {
         if (this.debounceTimer) {
             clearTimeout(this.debounceTimer)
             this.debounceTimer = null
+        }
+
+        if (this.chatTimer) {
+            clearTimeout(this.chatTimer)
+            this.chatTimer = null
         }
 
         if (this.subscriptionId !== null && xWinModule) {

@@ -14,12 +14,17 @@ const OSASCRIPT_TIMEOUT_MS = 1500
 
 export type ScriptRunner = (script: string) => Promise<string>
 
-export const runOsascript: ScriptRunner = (script) =>
+const osascript = (args: string[]): Promise<string> =>
     new Promise((resolve, reject) => {
-        execFile('osascript', ['-e', script], { timeout: OSASCRIPT_TIMEOUT_MS }, (error, stdout) =>
+        execFile('osascript', args, { timeout: OSASCRIPT_TIMEOUT_MS }, (error, stdout) =>
             error ? reject(error) : resolve(String(stdout))
         )
     })
+
+export const runOsascript: ScriptRunner = (script) => osascript(['-e', script])
+
+export const runJavaScriptForAutomation: ScriptRunner = (script) =>
+    osascript(['-l', 'JavaScript', '-e', script])
 
 /** AppleScript name of the browser when its URL can be read via the fallback. */
 export function scriptableBrowser(
