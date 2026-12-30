@@ -7,6 +7,8 @@ on:
 
 jobs:
     release:
+        # Forks publish with scripts/release.sh; this would build the same release again
+        if: github.repository == 'solidtime-io/solidtime-desktop'
         runs-on: ${{ matrix.os }}
         env:
             EP_DRAFT: 'true'

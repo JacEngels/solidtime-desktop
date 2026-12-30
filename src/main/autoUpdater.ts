@@ -15,7 +15,8 @@ let readyUpdateAutoInstalls: boolean | null = null
 // it also holds if createWindow() registers the listeners again.
 let installRequested = false
 
-const GITHUB_OWNER = 'solidtime-io'
+// Releases of this fork: the official app lacks its features and has another signature
+const GITHUB_OWNER = 'JacEngels'
 const GITHUB_REPO = 'solidtime-desktop'
 
 export interface ReleaseInfo {

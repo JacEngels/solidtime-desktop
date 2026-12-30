@@ -26,8 +26,8 @@ on:
 jobs:
     flatpak:
         name: flatpak (${{ matrix.arch }})
-        # Flathub only ships stable releases.
-        if: github.event_name != 'release' || !github.event.release.prerelease
+        # Flathub only ships stable releases, and forks have no Linux build to repackage.
+        if: github.event_name != 'release' || (github.repository == 'solidtime-io/solidtime-desktop' && !github.event.release.prerelease)
         runs-on: ${{ matrix.runner }}
         timeout-minutes: 60
         strategy:
